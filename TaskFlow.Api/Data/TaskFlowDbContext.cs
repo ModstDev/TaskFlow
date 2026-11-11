@@ -25,6 +25,18 @@ public class TaskFlowDbContext : DbContext
             entity.Property(t => t.Description)
                 .HasMaxLength(2000);
 
+            entity.Property(t => t.Status)
+                .HasDefaultValue(TaskItemStatus.Todo);
+
+            entity.Property(t => t.Priority)
+                .HasDefaultValue(TaskPriority.Medium);
+
+            entity.Property(t => t.CreatedAt)
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(t => t.UpdatedAt)
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
             entity.HasOne(t => t.User)
                 .WithMany()
                 .HasForeignKey(t => t.UserId)

@@ -36,11 +36,15 @@ public class TaskService : ITaskService
 
     public async Task<TaskItem> CreateAsync(CreateTaskRequest request)
     {
+        var now = DateTime.UtcNow;
+
         var task = new TaskItem
         {
             Title = request.Title,
             Description = request.Description,
-            UserId = _currentUser.UserId
+            UserId = _currentUser.UserId,
+            CreatedAt = now,
+            UpdatedAt = now
         };
 
         _db.Tasks.Add(task);
@@ -66,6 +70,7 @@ public class TaskService : ITaskService
 
         task.Title = request.Title;
         task.Description = request.Description;
+        task.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
 
