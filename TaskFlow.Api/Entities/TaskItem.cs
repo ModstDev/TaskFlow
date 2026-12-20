@@ -18,4 +18,6 @@ public class TaskItem
 
     public int UserId { get; set; }
     public User User { get; set; } = null!;
+
+    public ICollection<Tag> Tags { get; set; } = new List<Tag>();
 }

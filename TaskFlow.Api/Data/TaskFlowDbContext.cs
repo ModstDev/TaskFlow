@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Api.Entities;
+using System.Collections.Generic;
 
 namespace TaskFlow.Api.Data;
 
@@ -13,6 +14,7 @@ public class TaskFlowDbContext : DbContext
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Tag> Tags => Set<Tag>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,7 +31,7 @@ public class TaskFlowDbContext : DbContext
                 .HasDefaultValue(TaskItemStatus.Todo);
 
             entity.Property(t => t.Priority)
-                .HasDefaultValue(TaskPriority.Medium);
+                .IsRequired();
 
             entity.Property(t => t.CreatedAt)
                 .HasDefaultValueSql("SYSUTCDATETIME()");
@@ -77,5 +79,39 @@ public class TaskFlowDbContext : DbContext
                 .HasForeignKey(r => r.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<Tag>(entity =>
+        {
+            entity.Property(t => t.Name)
+                .IsRequired()
+                .HasMaxLength(50);
+
+            // Tag names must be unique for each user.
+            entity.HasIndex(t => new { t.UserId, t.Name })
+                .IsUnique();
+
+            entity.HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure the many-to-many relationship.
+        modelBuilder.Entity<TaskItem>()
+        .HasMany(t => t.Tags)
+        .WithMany(t => t.Tasks)
+        .UsingEntity<Dictionary<string, object>>(
+        "TaskTags",
+        right => right
+            .HasOne<Tag>()
+            .WithMany()
+            .HasForeignKey("TagsId")
+            .OnDelete(DeleteBehavior.NoAction),
+        left => left
+            .HasOne<TaskItem>()
+            .WithMany()
+            .HasForeignKey("TasksId")
+            .OnDelete(DeleteBehavior.Cascade),
+        join => join.ToTable("TaskTags"));
     }
 }
