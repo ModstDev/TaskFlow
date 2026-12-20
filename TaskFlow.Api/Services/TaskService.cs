@@ -38,6 +38,15 @@ public class TaskService : ITaskService
             query = query.Where(t => t.Priority == request.Priority.Value);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var searchTerm = request.Search.Trim();
+
+            query = query.Where(t =>
+                t.Title.Contains(searchTerm) ||
+                t.Description.Contains(searchTerm));
+        }
+
         // Count matching tasks before pagination.
         var totalCount = await query.CountAsync();
 

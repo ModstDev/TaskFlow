@@ -15,6 +15,8 @@ public class TaskQueryRequest
 
     public TaskPriority? Priority { get; set; }
 
+    public string? Search { get; set; }
+
     [RegularExpression(
     "^(createdAt|dueDate|priority|title)$",
     ErrorMessage = "SortBy must be createdAt, dueDate, priority or title.")]
