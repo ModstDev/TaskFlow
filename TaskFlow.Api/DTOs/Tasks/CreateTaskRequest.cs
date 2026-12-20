@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TaskFlow.Api.Entities;
 
 namespace TaskFlow.Api.DTOs.Tasks;
 
@@ -10,4 +11,8 @@ public class CreateTaskRequest
 
     [MaxLength(2000)]
     public string Description { get; set; } = string.Empty;
+
+    public TaskPriority Priority { get; set; } = TaskPriority.Medium;
+
+    public DateTime? DueDate { get; set; }
 }
