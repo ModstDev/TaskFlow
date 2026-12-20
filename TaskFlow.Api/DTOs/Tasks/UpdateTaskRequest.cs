@@ -17,4 +17,6 @@ public class UpdateTaskRequest
     public TaskPriority Priority { get; set; }
 
     public DateTime? DueDate { get; set; }
+
+    public List<int> TagIds { get; set; } = new();
 }

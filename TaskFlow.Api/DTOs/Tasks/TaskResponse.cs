@@ -1,4 +1,5 @@
 using TaskFlow.Api.Entities;
+using TaskFlow.Api.DTOs.Tags;
 
 namespace TaskFlow.Api.DTOs.Tasks;
 
@@ -19,4 +20,6 @@ public class TaskResponse
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+
+    public List<TagResponse> Tags { get; set; } = new();
 }

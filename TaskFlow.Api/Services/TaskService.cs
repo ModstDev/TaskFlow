@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Api.Data;
 using TaskFlow.Api.DTOs.Tasks;
 using TaskFlow.Api.Entities;
+using TaskFlow.Api.DTOs.Tags;
 
 namespace TaskFlow.Api.Services;
 
@@ -25,6 +26,7 @@ public class TaskService : ITaskService
         // Start with tasks belonging to the authenticated user.
         IQueryable<TaskItem> query = _db.Tasks
             .AsNoTracking()
+            .Include(t => t.Tags)
             .Where(t => t.UserId == _currentUser.UserId);
 
         // Apply filters.
@@ -90,7 +92,12 @@ public class TaskService : ITaskService
                 Priority = t.Priority,
                 DueDate = t.DueDate,
                 CreatedAt = t.CreatedAt,
-                UpdatedAt = t.UpdatedAt
+                UpdatedAt = t.UpdatedAt,
+                Tags = t.Tags.Select(tag => new TagResponse
+                {
+                    Id = tag.Id,
+                    Name = tag.Name
+                }).ToList()
             }).ToList(),
 
             Page = request.Page,
@@ -109,6 +116,7 @@ public class TaskService : ITaskService
     public async Task<TaskItem?> GetByIdAsync(int id)
     {
         return await _db.Tasks
+            .Include(t => t.Tags)
             .FirstOrDefaultAsync(t =>
                 t.Id == id &&
                 t.UserId == _currentUser.UserId);
@@ -116,6 +124,8 @@ public class TaskService : ITaskService
 
     public async Task<TaskItem> CreateAsync(CreateTaskRequest request)
     {
+        var tags = await GetUserTagsAsync(request.TagIds);
+
         var now = DateTime.UtcNow;
 
         var task = new TaskItem
@@ -127,7 +137,8 @@ public class TaskService : ITaskService
             Status = TaskItemStatus.Todo,
             CreatedAt = now,
             UpdatedAt = now,
-            UserId = _currentUser.UserId
+            UserId = _currentUser.UserId,
+            Tags = tags
         };
 
         _db.Tasks.Add(task);
@@ -141,13 +152,17 @@ public class TaskService : ITaskService
     int id,
     UpdateTaskRequest request)
     {
-        var task = await _db.Tasks.FirstOrDefaultAsync(t =>
-            t.Id == id && t.UserId == _currentUser.UserId);
+        var task = await _db.Tasks
+            .Include(t => t.Tags)
+            .FirstOrDefaultAsync(t =>
+                 t.Id == id && t.UserId == _currentUser.UserId);
 
         if (task is null)
         {
             return null;
         }
+
+        var tags = await GetUserTagsAsync(request.TagIds);
 
         task.Title = request.Title;
         task.Description = request.Description;
@@ -155,6 +170,7 @@ public class TaskService : ITaskService
         task.Priority = request.Priority;
         task.DueDate = request.DueDate;
         task.UpdatedAt = DateTime.UtcNow;
+        task.Tags = tags;
 
         await _db.SaveChangesAsync();
 
@@ -184,9 +200,10 @@ public class TaskService : ITaskService
     int id,
     UpdateTaskStatusRequest request)
     {
-        var task = await _db.Tasks.FirstOrDefaultAsync(t =>
-            t.Id == id && t.UserId == _currentUser.UserId);
-
+        var task = await _db.Tasks
+            .Include(t => t.Tags)
+            .FirstOrDefaultAsync(t =>
+                t.Id == id && t.UserId == _currentUser.UserId);
         if (task is null)
         {
             return null;
@@ -198,5 +215,24 @@ public class TaskService : ITaskService
         await _db.SaveChangesAsync();
 
         return task;
+    }
+
+    private async Task<List<Tag>> GetUserTagsAsync(List<int> tagIds)
+    {
+        var uniqueTagIds = tagIds.Distinct().ToList();
+
+        var tags = await _db.Tags
+            .Where(t =>
+                uniqueTagIds.Contains(t.Id) &&
+                t.UserId == _currentUser.UserId)
+            .ToListAsync();
+
+        if (tags.Count != uniqueTagIds.Count)
+        {
+            throw new ArgumentException(
+                "One or more tags do not exist or do not belong to the current user.");
+        }
+
+        return tags;
     }
 }

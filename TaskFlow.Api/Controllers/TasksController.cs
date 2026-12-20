@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Api.DTOs.Tasks;
 using TaskFlow.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using TaskFlow.Api.Entities;
+using TaskFlow.Api.DTOs.Tags;
 
 namespace TaskFlow.Api.Controllers;
 
@@ -36,14 +38,7 @@ public class TasksController : ControllerBase
             return NotFound();
         }
 
-        var response = new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            Description = task.Description
-        };
-
-        return Ok(response);
+        return Ok(MapToResponse(task));
     }
 
     [HttpPost]
@@ -51,20 +46,16 @@ public class TasksController : ControllerBase
     {
         var task = await _taskService.CreateAsync(request);
 
-        var response = new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            Description = task.Description
-        };
-
-        return CreatedAtAction(nameof(GetTask), new { id = task.Id }, response);
+        return CreatedAtAction(
+            nameof(GetTask),
+            new { id = task.Id },
+            MapToResponse(task));
     }
 
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateTask(
-        int id,
-        UpdateTaskRequest request)
+       int id,
+       UpdateTaskRequest request)
     {
         var task = await _taskService.UpdateAsync(id, request);
 
@@ -73,14 +64,7 @@ public class TasksController : ControllerBase
             return NotFound();
         }
 
-        var response = new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            Description = task.Description
-        };
-
-        return Ok(response);
+        return Ok(MapToResponse(task));
     }
 
     [HttpDelete("{id:int}")]
@@ -98,8 +82,8 @@ public class TasksController : ControllerBase
 
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(
-    int id,
-    UpdateTaskStatusRequest request)
+     int id,
+     UpdateTaskStatusRequest request)
     {
         var task = await _taskService.UpdateStatusAsync(id, request);
 
@@ -108,7 +92,12 @@ public class TasksController : ControllerBase
             return NotFound();
         }
 
-        return Ok(new TaskResponse
+        return Ok(MapToResponse(task));
+    }
+
+    private static TaskResponse MapToResponse(TaskItem task)
+    {
+        return new TaskResponse
         {
             Id = task.Id,
             Title = task.Title,
@@ -117,7 +106,12 @@ public class TasksController : ControllerBase
             Priority = task.Priority,
             DueDate = task.DueDate,
             CreatedAt = task.CreatedAt,
-            UpdatedAt = task.UpdatedAt
-        });
+            UpdatedAt = task.UpdatedAt,
+            Tags = task.Tags.Select(tag => new TagResponse
+            {
+                Id = tag.Id,
+                Name = tag.Name
+            }).ToList()
+        };
     }
 }
