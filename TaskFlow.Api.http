@@ -1,0 +1,57 @@
+
+@baseUrl = http://localhost:5023
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoidGFndGVzdGVyIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoidGFndGVzdGVyQGV4YW1wbGUuY29tIiwiZXhwIjoxNzk3Nzg4OTkyLCJpc3MiOiJUYXNrRmxvdy5BcGkiLCJhdWQiOiJUYXNrRmxvdy5DbGllbnQifQ.POd00DbgkGbPP6UdA9mb5b-klI9FCixv6RcVxQwJuus
+
+### Register a user (only if you don't already have one)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+    "username": "tagtester",
+    "email": "tagtester@example.com",
+    "password": "StrongPassword123!"
+}
+
+###
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "tagtester@example.com",
+    "password": "StrongPassword123!"
+}
+
+###
+
+### Create a tag
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Backend"
+}
+
+###
+
+### Get all tags
+GET {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+
+###
+
+### Try creating a duplicate tag
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Backend"
+}
+
+###
+
+### Try accessing tags without authentication
+GET {{baseUrl}}/api/tags
