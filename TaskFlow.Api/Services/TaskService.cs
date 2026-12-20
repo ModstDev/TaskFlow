@@ -42,9 +42,12 @@ public class TaskService : ITaskService
         {
             Title = request.Title,
             Description = request.Description,
-            UserId = _currentUser.UserId,
+            Priority = request.Priority,
+            DueDate = request.DueDate,
+            Status = TaskItemStatus.Todo,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
+            UserId = _currentUser.UserId
         };
 
         _db.Tasks.Add(task);
@@ -58,10 +61,8 @@ public class TaskService : ITaskService
     int id,
     UpdateTaskRequest request)
     {
-        var task = await _db.Tasks
-            .FirstOrDefaultAsync(t =>
-                t.Id == id &&
-                t.UserId == _currentUser.UserId);
+        var task = await _db.Tasks.FirstOrDefaultAsync(t =>
+            t.Id == id && t.UserId == _currentUser.UserId);
 
         if (task is null)
         {
@@ -70,6 +71,9 @@ public class TaskService : ITaskService
 
         task.Title = request.Title;
         task.Description = request.Description;
+        task.Status = request.Status;
+        task.Priority = request.Priority;
+        task.DueDate = request.DueDate;
         task.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
@@ -94,5 +98,25 @@ public class TaskService : ITaskService
         await _db.SaveChangesAsync();
 
         return true;
+    }
+
+    public async Task<TaskItem?> UpdateStatusAsync(
+    int id,
+    UpdateTaskStatusRequest request)
+    {
+        var task = await _db.Tasks.FirstOrDefaultAsync(t =>
+            t.Id == id && t.UserId == _currentUser.UserId);
+
+        if (task is null)
+        {
+            return null;
+        }
+
+        task.Status = request.Status;
+        task.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        return task;
     }
 }

@@ -101,4 +101,29 @@ public class TasksController : ControllerBase
 
         return NoContent();
     }
+
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> UpdateStatus(
+    int id,
+    UpdateTaskStatusRequest request)
+    {
+        var task = await _taskService.UpdateStatusAsync(id, request);
+
+        if (task is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(new TaskResponse
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Description = task.Description,
+            Status = task.Status,
+            Priority = task.Priority,
+            DueDate = task.DueDate,
+            CreatedAt = task.CreatedAt,
+            UpdatedAt = task.UpdatedAt
+        });
+    }
 }
