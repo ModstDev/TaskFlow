@@ -19,12 +19,83 @@ public class TaskService : ITaskService
         _currentUser = currentUser;
     }
 
-    public async Task<List<TaskItem>> GetAllAsync()
+
+    public async Task<PagedTaskResponse> GetAllAsync(TaskQueryRequest request)
     {
-        return await _db.Tasks
-            .Where(t => t.UserId == _currentUser.UserId)
+        // Start with tasks belonging to the authenticated user.
+        IQueryable<TaskItem> query = _db.Tasks
+            .AsNoTracking()
+            .Where(t => t.UserId == _currentUser.UserId);
+
+        // Apply filters.
+        if (request.Status.HasValue)
+        {
+            query = query.Where(t => t.Status == request.Status.Value);
+        }
+
+        if (request.Priority.HasValue)
+        {
+            query = query.Where(t => t.Priority == request.Priority.Value);
+        }
+
+        // Count matching tasks before pagination.
+        var totalCount = await query.CountAsync();
+
+        // Apply sorting.
+        query = request.SortBy.ToLowerInvariant() switch
+        {
+            "title" => request.SortDescending
+                ? query.OrderByDescending(t => t.Title).ThenBy(t => t.Id)
+                : query.OrderBy(t => t.Title).ThenBy(t => t.Id),
+
+            "duedate" => request.SortDescending
+                ? query.OrderByDescending(t => t.DueDate).ThenBy(t => t.Id)
+                : query.OrderBy(t => t.DueDate).ThenBy(t => t.Id),
+
+            "priority" => request.SortDescending
+                ? query.OrderByDescending(t => t.Priority).ThenBy(t => t.Id)
+                : query.OrderBy(t => t.Priority).ThenBy(t => t.Id),
+
+            "createdat" => request.SortDescending
+                ? query.OrderByDescending(t => t.CreatedAt).ThenBy(t => t.Id)
+                : query.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id),
+
+            _ => throw new ArgumentException("Unsupported sort field.")
+        };
+
+        // Apply pagination.
+        var tasks = await query
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
             .ToListAsync();
+
+        // Construct response.
+        return new PagedTaskResponse
+        {
+            Items = tasks.Select(t => new TaskResponse
+            {
+                Id = t.Id,
+                Title = t.Title,
+                Description = t.Description,
+                Status = t.Status,
+                Priority = t.Priority,
+                DueDate = t.DueDate,
+                CreatedAt = t.CreatedAt,
+                UpdatedAt = t.UpdatedAt
+            }).ToList(),
+
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount,
+            TotalPages = (int)Math.Ceiling(
+                totalCount / (double)request.PageSize),
+
+            HasPreviousPage = request.Page > 1,
+            HasNextPage = request.Page < Math.Ceiling(
+                totalCount / (double)request.PageSize)
+        };
     }
+
 
     public async Task<TaskItem?> GetByIdAsync(int id)
     {

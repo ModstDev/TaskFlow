@@ -18,18 +18,12 @@ public class TasksController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetTasks()
+    public async Task<ActionResult<PagedTaskResponse>> GetAll(
+    [FromQuery] TaskQueryRequest request)
     {
-        var tasks = await _taskService.GetAllAsync();
+        var result = await _taskService.GetAllAsync(request);
 
-        var response = tasks.Select(task => new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            Description = task.Description
-        }).ToList();
-
-        return Ok(response);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]

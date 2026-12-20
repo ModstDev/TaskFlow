@@ -5,7 +5,7 @@ namespace TaskFlow.Api.Services;
 
 public interface ITaskService
 {
-    Task<List<TaskItem>> GetAllAsync();
+    Task<PagedTaskResponse> GetAllAsync(TaskQueryRequest request);
     Task<TaskItem?> GetByIdAsync(int id);
     Task<TaskItem> CreateAsync(CreateTaskRequest request);
     Task<TaskItem?> UpdateAsync(int id, UpdateTaskRequest request);
