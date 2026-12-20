@@ -6,4 +6,5 @@ public interface ITagService
 {
     Task<TagResponse?> CreateAsync(CreateTagRequest request);
     Task<List<TagResponse>> GetAllAsync();
+    Task<bool> DeleteAsync(int id);
 }

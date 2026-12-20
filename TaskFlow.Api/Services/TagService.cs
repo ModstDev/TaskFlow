@@ -60,4 +60,26 @@ public class TagService : ITagService
             })
             .ToListAsync();
     }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var tag = await _db.Tags
+            .Include(t => t.Tasks)
+            .FirstOrDefaultAsync(t =>
+                t.Id == id &&
+                t.UserId == _currentUser.UserId);
+
+        if (tag is null)
+        {
+            return false;
+        }
+
+        tag.Tasks.Clear();
+
+        _db.Tags.Remove(tag);
+
+        await _db.SaveChangesAsync();
+
+        return true;
+    }
 }
