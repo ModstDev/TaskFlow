@@ -1,0 +1,26 @@
+@inject AuthSession Session
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<nav class="nav">
+    <NavLink href="/dashboard" Match="NavLinkMatch.All">▦ Dashboard</NavLink>
+    <NavLink href="/tasks">☷ My tasks</NavLink>
+    <NavLink href="/tags">◇ Tags</NavLink>
+    @if (Session.IsAuthenticated)
+    {
+        <button class="nav-button" @onclick="Logout">⇥ Sign out</button>
+    }
+    else
+    {
+        <NavLink href="/login">Sign in</NavLink>
+        <NavLink href="/register">Register</NavLink>
+    }
+</nav>
+
+@code {
+    private async Task Logout()
+    {
+        await Api.LogoutAsync();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}

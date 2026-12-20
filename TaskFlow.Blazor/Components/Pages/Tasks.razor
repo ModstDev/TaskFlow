@@ -1,0 +1,112 @@
+@page "/tasks"
+@inject ApiClient Api
+@inject AuthSession Session
+<PageTitle>Tasks | TaskFlow</PageTitle>
+<div class="page-header"><div><span class="eyebrow">WORKSPACE</span><h1>My tasks</h1><p>Create, organize and track your work.</p></div><button class="btn btn-primary" @onclick="OpenCreate">＋ New task</button></div>
+<div class="toolbar">
+    <input class="input search-input" placeholder="Search tasks..." @bind="search" @bind:event="oninput" />
+    <select class="input filter-input" @bind="statusFilter"><option value="">All statuses</option><option value="Todo">To do</option><option value="InProgress">In progress</option><option value="Completed">Completed</option></select>
+    <select class="input filter-input" @bind="priorityFilter"><option value="">All priorities</option><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select>
+    <button class="btn btn-secondary" @onclick="LoadTasks">Apply filters</button>
+</div>
+@if (!string.IsNullOrWhiteSpace(message)) { <div class="alert alert-error">@message</div> }
+@if (loading) { <div class="loading">Loading tasks...</div> }
+else {
+<section class="panel">
+@if (tasks.Count == 0) { <div class="empty-state"><h3>No tasks found</h3><p>Change your filters or create a task.</p></div> }
+else { @foreach (var task in tasks) {
+<div class="task-row"><div class="task-main"><strong>@task.Title</strong><small>@task.Description</small><div class="tag-list">@foreach(var tag in task.Tags){<span class="tag">@tag.Name</span>}</div></div>
+<div class="task-meta"><span class="priority priority-@task.Priority.ToLowerInvariant()">@task.Priority</span>
+<select class="input compact-select" value="@task.Status" @onchange="e => ChangeStatus(task.Id, e.Value?.ToString() ?? task.Status)"><option value="Todo">To do</option><option value="InProgress">In progress</option><option value="Completed">Completed</option></select>
+<button class="btn btn-secondary btn-small" @onclick="() => OpenEdit(task)">Edit</button><button class="btn btn-danger btn-small" @onclick="() => DeleteTask(task.Id)">Delete</button></div></div>
+} }
+</section>
+}
+@if (showForm) {
+<div class="modal-backdrop"><section class="modal"><div class="modal-header"><h2>@(editingId is null ? "Create task" : "Edit task")</h2><button class="close-button" @onclick="CloseForm">×</button></div>
+<EditForm Model="form" OnValidSubmit="SaveTask"><DataAnnotationsValidator /><ValidationSummary />
+<label>Title</label><InputText class="input" @bind-Value="form.Title" />
+<label>Description</label><InputTextArea class="input textarea" @bind-Value="form.Description" />
+<label>Priority</label><InputSelect class="input" @bind-Value="form.Priority"><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></InputSelect>
+<label>Due date</label><InputDate class="input" @bind-Value="form.DueDate" />
+@if(editingId is not null){<label>Status</label><InputSelect class="input" @bind-Value="form.Status"><option value="Todo">To do</option><option value="InProgress">In progress</option><option value="Completed">Completed</option></InputSelect>}
+<label>Tags</label><div class="checkbox-list">@foreach(var tag in availableTags){<label class="checkbox-option"><input type="checkbox" checked="@form.TagIds.Contains(tag.Id)" @onchange="e => ToggleTag(tag.Id, e.Value is true)" /> @tag.Name</label>}</div>
+@if(!string.IsNullOrWhiteSpace(formError)){<div class="alert alert-error">@formError</div>}
+<div class="modal-actions"><button type="button" class="btn btn-secondary" @onclick="CloseForm">Cancel</button><button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Saving..." : "Save task")</button></div>
+</EditForm></section></div>
+}
+@code {
+    private List<TaskItem> tasks = [];
+    private List<Tag> availableTags = [];
+    private string search = "", statusFilter = "", priorityFilter = "";
+    private string? message, formError;
+    private bool loading = true, showForm, saving;
+    private int? editingId;
+    private TaskForm form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAuthenticated) { message = "Please sign in before managing tasks."; loading = false; return; }
+        try { availableTags = await Api.GetTagsAsync(); }
+        catch (HttpRequestException) { message = "Could not load tags. Your session may have expired."; }
+        await LoadTasks();
+    }
+    private async Task LoadTasks()
+    {
+        loading = true;
+        try {
+            var result = await Api.GetTasksAsync(status: statusFilter, priority: priorityFilter, search: search, pageSize: 100);
+            tasks = result?.Items ?? [];
+            message = null;
+        }
+        catch (HttpRequestException) { message = "Could not load tasks. Please sign in again."; }
+        finally { loading = false; }
+    }
+    private void OpenCreate() { editingId = null; form = new(); formError = null; showForm = true; }
+    private void OpenEdit(TaskItem task)
+    {
+        editingId = task.Id;
+        form = new() { Title = task.Title, Description = task.Description, Status = task.Status, Priority = task.Priority, DueDate = task.DueDate, TagIds = task.Tags.Select(t => t.Id).ToList() };
+        formError = null; showForm = true;
+    }
+    private void CloseForm() { showForm = false; editingId = null; }
+    private void ToggleTag(int id, bool selected)
+    {
+        if (selected && !form.TagIds.Contains(id)) form.TagIds.Add(id);
+        else if (!selected) form.TagIds.Remove(id);
+    }
+    private async Task SaveTask()
+    {
+        saving = true; formError = null;
+        try {
+            bool ok;
+            if (editingId is null)
+                ok = await Api.CreateTaskAsync(new() { Title=form.Title, Description=form.Description, Priority=form.Priority, DueDate=form.DueDate, TagIds=form.TagIds });
+            else
+                ok = await Api.UpdateTaskAsync(editingId.Value, new() { Title=form.Title, Description=form.Description, Status=form.Status, Priority=form.Priority, DueDate=form.DueDate, TagIds=form.TagIds });
+            if (!ok) { formError = "The API rejected the request. Check the values and try again."; return; }
+            CloseForm(); await LoadTasks();
+        }
+        catch (HttpRequestException) { formError = "Could not connect to the API."; }
+        finally { saving = false; }
+    }
+    private async Task ChangeStatus(int id, string status)
+    {
+        try { if (await Api.UpdateTaskStatusAsync(id, status)) await LoadTasks(); else message = "Could not update status."; }
+        catch (HttpRequestException) { message = "Could not connect to the API."; }
+    }
+    private async Task DeleteTask(int id)
+    {
+        try { if (await Api.DeleteTaskAsync(id)) await LoadTasks(); else message = "Could not delete task."; }
+        catch (HttpRequestException) { message = "Could not connect to the API."; }
+    }
+    private sealed class TaskForm
+    {
+        [Required, MaxLength(200)] public string Title { get; set; } = "";
+        [MaxLength(2000)] public string Description { get; set; } = "";
+        public string Status { get; set; } = "Todo";
+        public string Priority { get; set; } = "Medium";
+        public DateTime? DueDate { get; set; }
+        public List<int> TagIds { get; set; } = [];
+    }
+}

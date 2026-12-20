@@ -1,0 +1,47 @@
+@page "/tags"
+@inject ApiClient Api
+@inject AuthSession Session
+<PageTitle>Tags | TaskFlow</PageTitle>
+<div class="page-header"><div><span class="eyebrow">ORGANIZATION</span><h1>Tags</h1><p>Organize your tasks with custom labels.</p></div></div>
+<section class="panel">
+<form @onsubmit="CreateTag" @onsubmit:preventDefault><div class="tag-create"><input class="input" maxlength="50" placeholder="Enter tag name..." @bind="newTagName" /><button class="btn btn-primary" type="submit" disabled="@creating">＋ Create tag</button></div></form>
+@if (!string.IsNullOrWhiteSpace(message)) { <div class="alert alert-error">@message</div> }
+@if (loading) { <div class="loading">Loading tags...</div> }
+else if (tags.Count == 0) { <div class="empty-state"><h3>No tags yet</h3><p>Create a tag to organize your tasks.</p></div> }
+else { @foreach(var tag in tags) { <div class="tag-management-row"><span class="tag">◇ @tag.Name</span><button class="btn btn-danger btn-small" @onclick="() => DeleteTag(tag.Id)">Delete</button></div> } }
+</section>
+@code {
+    private List<Tag> tags = [];
+    private string newTagName = "";
+    private string? message;
+    private bool loading = true, creating;
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAuthenticated) { message = "Please sign in to manage tags."; loading = false; return; }
+        await LoadTags();
+    }
+    private async Task LoadTags()
+    {
+        loading = true;
+        try { tags = await Api.GetTagsAsync(); message = null; }
+        catch (HttpRequestException) { message = "Could not load tags. Your session may have expired."; }
+        finally { loading = false; }
+    }
+    private async Task CreateTag()
+    {
+        var name = newTagName.Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+        creating = true;
+        try {
+            if (!await Api.CreateTagAsync(name)) { message = "Could not create tag. It may already exist."; return; }
+            newTagName = ""; await LoadTags();
+        }
+        catch (HttpRequestException) { message = "Could not connect to the API."; }
+        finally { creating = false; }
+    }
+    private async Task DeleteTag(int id)
+    {
+        try { if (await Api.DeleteTagAsync(id)) await LoadTags(); else message = "Could not delete tag."; }
+        catch (HttpRequestException) { message = "Could not connect to the API."; }
+    }
+}

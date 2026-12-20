@@ -1,0 +1,35 @@
+@page "/register"
+@inject ApiClient Api
+<PageTitle>Register | TaskFlow</PageTitle>
+<div class="auth-page"><section class="auth-card">
+    <div class="auth-logo">✓</div><h1>Create an account</h1>
+    <p>Start organizing your work with TaskFlow.</p>
+    <EditForm Model="model" OnValidSubmit="SubmitRegistration">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <label>Username</label><InputText class="input" @bind-Value="model.Username" />
+        <label>Email</label><InputText class="input" type="email" @bind-Value="model.Email" />
+        <label>Password</label><InputText class="input" type="password" @bind-Value="model.Password" />
+        <button class="btn btn-primary full-width" type="submit" disabled="@loading">
+            @(loading ? "Creating account..." : "Create account")
+        </button>
+    </EditForm>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-error">@error</div> }
+    @if (!string.IsNullOrWhiteSpace(success)) { <div class="alert alert-success">@success</div> }
+    <div class="auth-link">Already registered? <a href="/login">Sign in</a></div>
+</section></div>
+@code {
+    private RegisterRequest model = new();
+    private bool loading;
+    private string? error, success;
+    private async Task SubmitRegistration()
+    {
+        loading = true; error = null; success = null;
+        try {
+            var result = await Api.RegisterAsync(model);
+            if (result.Success) success = result.Message;
+            else error = result.Message;
+        }
+        catch (HttpRequestException) { error = "Cannot connect to the API."; }
+        finally { loading = false; }
+    }
+}

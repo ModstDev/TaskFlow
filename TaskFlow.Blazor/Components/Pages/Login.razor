@@ -1,0 +1,36 @@
+@page "/login"
+@inject ApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>Sign in | TaskFlow</PageTitle>
+<div class="auth-page"><section class="auth-card">
+    <div class="auth-logo">✓</div><h1>Welcome back</h1>
+    <p>Sign in to continue to TaskFlow.</p>
+    <EditForm Model="model" OnValidSubmit="SubmitLogin">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <label>Email</label>
+        <InputText class="input" type="email" autocomplete="username" @bind-Value="model.Email" />
+        <label>Password</label>
+        <InputText class="input" type="password" autocomplete="current-password" @bind-Value="model.Password" />
+        <button class="btn btn-primary full-width" type="submit" disabled="@loading">
+            @(loading ? "Signing in..." : "Sign in")
+        </button>
+    </EditForm>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-error">@error</div> }
+    <div class="auth-link">Don't have an account? <a href="/register">Create one</a></div>
+</section></div>
+@code {
+    private LoginRequest model = new();
+    private bool loading;
+    private string? error;
+    private async Task SubmitLogin()
+    {
+        loading = true; error = null;
+        try {
+            var result = await Api.LoginAsync(model);
+            if (result.Success) Navigation.NavigateTo("/dashboard");
+            else error = result.Message;
+        }
+        catch (HttpRequestException) { error = "Cannot connect to the API. Is the backend running?"; }
+        finally { loading = false; }
+    }
+}

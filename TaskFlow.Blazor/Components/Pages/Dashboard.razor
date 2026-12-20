@@ -1,0 +1,44 @@
+@page "/"
+@page "/dashboard"
+@inject ApiClient Api
+@inject AuthSession Session
+<PageTitle>Dashboard | TaskFlow</PageTitle>
+<div class="page-header"><div><span class="eyebrow">OVERVIEW</span><h1>Dashboard</h1><p>Here's what's happening with your tasks.</p></div><a class="btn btn-primary" href="/tasks">＋ New task</a></div>
+@if (loading) { <div class="loading">Loading dashboard...</div> }
+else if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-error">@error <a href="/login">Sign in</a></div> }
+else {
+    <div class="stats-grid">
+        <div class="stat-card"><span>Total tasks</span><strong>@tasks.Count</strong><small>Returned by API</small></div>
+        <div class="stat-card"><span>To do</span><strong>@Count("Todo")</strong><small>Waiting to start</small></div>
+        <div class="stat-card"><span>In progress</span><strong>@Count("InProgress")</strong><small>Currently working on</small></div>
+        <div class="stat-card"><span>Completed</span><strong>@Count("Completed")</strong><small>Finished tasks</small></div>
+    </div>
+    <section class="panel"><div class="panel-header"><div><h2>Recent tasks</h2><p>Your latest work items.</p></div><a href="/tasks">View all</a></div>
+    @if (tasks.Count == 0) { <div class="empty-state"><h3>No tasks yet</h3><p>Create your first task.</p><a class="btn btn-primary" href="/tasks">Create task</a></div> }
+    else { @foreach (var task in tasks.Take(6)) {
+        <div class="task-row"><div class="task-main"><strong>@task.Title</strong><small>@task.Description</small><div class="tag-list">@foreach(var tag in task.Tags){<span class="tag">@tag.Name</span>}</div></div><span class="@StatusClass(task.Status)">@DisplayStatus(task.Status)</span></div>
+    } }
+    </section>
+}
+@code {
+    private List<TaskItem> tasks = [];
+    private bool loading = true;
+    private string? error;
+    protected override async Task OnInitializedAsync()
+    {
+        try {
+            if (!Session.IsAuthenticated) { error = "Sign in to view your tasks."; return; }
+            var result = await Api.GetTasksAsync(pageSize: 100);
+            tasks = result?.Items ?? [];
+        }
+        catch (HttpRequestException) { error = "Could not load tasks. Your session may have expired."; }
+        finally { loading = false; }
+    }
+    private int Count(string status) => tasks.Count(t => t.Status == status);
+    private static string DisplayStatus(string value) => value == "InProgress" ? "In progress" : value;
+    private static string StatusClass(string value) => value switch {
+        "Completed" => "status status-completed",
+        "InProgress" => "status status-progress",
+        _ => "status status-todo"
+    };
+}
